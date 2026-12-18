@@ -814,7 +814,12 @@ class RocksDBStore implements ByteStore {
         // because the
         // descriptor is null.
         // Here, we ensure the descriptor is loaded before creating the new iterator.
-        Preconditions.checkNotNull(handle.getDescriptor());
+        // getDescriptor() returns a NEW ColumnFamilyDescriptor whose ColumnFamilyOptions owns a
+        // native rocksdb::ColumnFamilyOptions copy. RocksJava >= 7 has no finalizers, so it must be
+        // closed explicitly; otherwise every find() leaks ~0.8 KB of native memory.
+        final ColumnFamilyDescriptor descriptor =
+            Preconditions.checkNotNull(handle.getDescriptor());
+        descriptor.getOptions().close();
       } catch (RocksDBException rdbe) {
         throw new IllegalStateException("ColumnFamilyHandle descriptor check failed", rdbe);
       }
